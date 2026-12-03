@@ -538,6 +538,11 @@ def test_all_pages_filters_and_profile_categories(app, client):
 
 def test_production_config_uses_proxy_fix(tmp_path):
     from werkzeug.middleware.proxy_fix import ProxyFix
+    from config import _normalize_database_url
+
+    assert _normalize_database_url("postgres://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _normalize_database_url("postgresql://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
+    assert _normalize_database_url("postgresql+psycopg2://u:p@h/db") == "postgresql+psycopg2://u:p@h/db"
 
     db_file = tmp_path / "prod.db"
     os.environ["DATABASE_URL"] = f"sqlite:///{db_file}"

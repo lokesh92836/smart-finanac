@@ -3,7 +3,7 @@ from decimal import Decimal
 from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from config import config_by_name
+from config import _normalize_database_url, config_by_name
 from app.extensions import csrf, db, login_manager
 
 
@@ -21,10 +21,7 @@ def create_app(config_name: str = "default") -> Flask:
     if config_name != "testing":
         env_db_url = os.environ.get("DATABASE_URL")
         if env_db_url:
-            env_db_url = env_db_url.strip().strip('"').strip("'")
-            if env_db_url.startswith("postgres://"):
-                env_db_url = env_db_url.replace("postgres://", "postgresql+psycopg2://", 1)
-            app.config["SQLALCHEMY_DATABASE_URI"] = env_db_url
+            app.config["SQLALCHEMY_DATABASE_URI"] = _normalize_database_url(env_db_url)
 
     os.makedirs(app.instance_path, exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
