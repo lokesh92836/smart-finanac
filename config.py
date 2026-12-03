@@ -8,6 +8,7 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 def _normalize_database_url(url: str) -> str:
     """Ensure PostgreSQL URLs work cleanly with SQLAlchemy 2.x."""
+    url = url.strip().strip('"').strip("'")
     if url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql+psycopg2://", 1)
     return url

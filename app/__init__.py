@@ -21,6 +21,7 @@ def create_app(config_name: str = "default") -> Flask:
     if config_name != "testing":
         env_db_url = os.environ.get("DATABASE_URL")
         if env_db_url:
+            env_db_url = env_db_url.strip().strip('"').strip("'")
             if env_db_url.startswith("postgres://"):
                 env_db_url = env_db_url.replace("postgres://", "postgresql+psycopg2://", 1)
             app.config["SQLALCHEMY_DATABASE_URI"] = env_db_url
