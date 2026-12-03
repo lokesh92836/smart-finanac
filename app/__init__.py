@@ -81,6 +81,10 @@ def create_app(config_name: str = "default") -> Flask:
 
     with app.app_context():
         from app import models  # noqa: F401
-        db.create_all()
+        try:
+            db.create_all()
+        except Exception as exc:
+            print(f"[STARTUP ERROR] Database initialization failed: {exc}", flush=True)
+            raise
 
     return app
