@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Environment Variables
+.env
+
+# Database & Instance
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded User Receipts
+app/static/uploads/receipts/*
+!app/static/uploads/receipts/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

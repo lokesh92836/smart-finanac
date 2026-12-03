@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} | Smart Expense Tracker{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+{% block page_subheading %}
+    {% if mode == 'income' %}Track, search, and manage all your income sources
+    {% elif mode == 'expense' %}Monitor, filter, and control your expenses
+    {% else %}Complete transaction ledger with pagination and filtering{% endif %}
+{% endblock %}
+
+{% block content %}
+{% set sym = current_user.currency_symbol %}
+
+<!-- Top Summary Strip -->
+<div class="row g-3 mb-4">
+    {% if mode == 'income' %}
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">All-Time Income</div>
+                <div class="h4 fw-bold text-success tabular-nums mb-0">{{ summary.total_income | currency(sym) }}</div>
+            </div>
+            <div class="stat-icon income"><i class="fa-solid fa-sack-dollar"></i></div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">This Month Income</div>
+                <div class="h4 fw-bold tabular-nums mb-0">{{ month_summary.total_income | currency(sym) }}</div>
+            </div>
+            <div class="stat-icon balance"><i class="fa-solid fa-calendar-check"></i></div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">Matching Records</div>
+                <div class="h4 fw-bold tabular-nums mb-0">{{ pagination.total }}</div>
+            </div>
+            <a href="{{ url_for('transactions.add_transaction', type='income') }}" class="btn btn-emerald">
+                <i class="fa-solid fa-plus me-1"></i>Add Income
+            </a>
+        </div>
+    </div>
+    {% elif mode == 'expense' %}
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">All-Time Expenses</div>
+                <div class="h4 fw-bold text-danger tabular-nums mb-0">{{ summary.total_expenses | currency(sym) }}</div>
+            </div>
+            <div class="stat-icon expense"><i class="fa-solid fa-credit-card"></i></div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">This Month Expenses</div>
+                <div class="h4 fw-bold tabular-nums mb-0">{{ month_summary.total_expenses | currency(sym) }}</div>
+            </div>
+            <div class="stat-icon balance"><i class="fa-solid fa-calendar-day"></i></div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">Matching Records</div>
+                <div class="h4 fw-bold tabular-nums mb-0">{{ pagination.total }}</div>
+            </div>
+            <a href="{{ url_for('transactions.add_transaction', type='expense') }}" class="btn btn-navy">
+                <i class="fa-solid fa-plus me-1"></i>Add Expense
+            </a>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3">
+            <div class="stat-label">Total Income</div>
+            <div class="h4 fw-bold text-success tabular-nums mb-0">{{ summary.total_income | currency(sym) }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3">
+            <div class="stat-label">Total Expenses</div>
+            <div class="h4 fw-bold text-danger tabular-nums mb-0">{{ summary.total_expenses | currency(sym) }}</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="finance-card p-3 d-flex justify-content-between align-items-center">
+            <div>
+                <div class="stat-label">Available Balance</div>
+                <div class="h4 fw-bold tabular-nums mb-0">{{ summary.available_balance | currency(sym) }}</div>
+            </div>
+            <a href="{{ url_for('transactions.add_transaction') }}" class="btn btn-emerald btn-sm">
+                <i class="fa-solid fa-plus me-1"></i>Add New
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="finance-card p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+            <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Description, category, payment...">
+        </div>
+        {% if mode == 'all' %}
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Type</label>
+            <select name="type" class="form-select form-select-sm">
+                <option value="">All Types</option>
+                <option value="income" {% if filters.type == 'income' %}selected{% endif %}>Income</option>
+                <option value="expense" {% if filters.type == 'expense' %}selected{% endif %}>Expense</option>
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Category</label>
+            <select name="category_id" class="form-select form-select-sm">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if filters.category_id == cat.id|string %}selected{% endif %}>
+                    {{ cat.name }}{% if mode == 'all' %} ({{ cat.type|capitalize }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+            <input type="date" name="start_date" value="{{ filters.start_date }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+            <input type="date" name="end_date" value="{{ filters.end_date }}" class="form-control form-control-sm">
+        </div>
+        {% if mode in ['expense', 'all'] %}
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Min Amount</label>
+            <input type="number" step="0.01" name="min_amount" value="{{ filters.min_amount }}" class="form-control form-control-sm" placeholder="0.00">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Max Amount</label>
+            <input type="number" step="0.01" name="max_amount" value="{{ filters.max_amount }}" class="form-control form-control-sm" placeholder="Any">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Sort By</label>
+            <select name="sort" class="form-select form-select-sm">
+                <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>Newest First</option>
+                <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>Oldest First</option>
+                <option value="amount_desc" {% if filters.sort == 'amount_desc' %}selected{% endif %}>Amount: High-Low</option>
+                <option value="amount_asc" {% if filters.sort == 'amount_asc' %}selected{% endif %}>Amount: Low-High</option>
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-12 col-md-auto d-flex gap-2 ms-auto">
+            <button type="submit" class="btn btn-navy btn-sm px-3"><i class="fa-solid fa-magnifying-glass me-1"></i>Filter</button>
+            <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">Clear</a>
+        </div>
+    </form>
+</div>
+
+<!-- Transactions Table -->
+<div class="finance-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-finance align-middle">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th>Payment Method</th>
+                    <th>Receipt</th>
+                    <th class="text-end">Amount</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in transactions %}
+                <tr>
+                    <td class="text-nowrap small">{{ tx.transaction_date.strftime('%b %d, %Y') }}</td>
+                    <td>
+                        {% if tx.type == 'income' %}
+                        <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1">Income</span>
+                        {% else %}
+                        <span class="badge bg-danger-subtle text-danger rounded-pill px-2 py-1">Expense</span>
+                        {% endif %}
+                        {% if tx.is_recurring %}
+                        <span class="badge bg-info-subtle text-info rounded-pill ms-1" title="Recurring"><i class="fa-solid fa-rotate"></i></span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="category-badge">
+                            <span class="cat-dot" style="background-color: {{ tx.category.color if tx.category else '#64748b' }};"></span>
+                            {{ tx.category.name if tx.category else 'Other' }}
+                        </span>
+                    </td>
+                    <td class="small">{{ tx.description or '—' }}</td>
+                    <td class="small text-muted">{{ tx.payment_method or '—' }}</td>
+                    <td>
+                        {% if tx.receipt_filename %}
+                        <a href="{{ url_for('transactions.view_receipt', tx_id=tx.id) }}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" title="View Receipt">
+                            <i class="fa-solid fa-image"></i>
+                        </a>
+                        {% else %}
+                        <span class="text-muted small">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-bold tabular-nums {% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                        {% if tx.type == 'income' %}+{% else %}-{% endif %}{{ tx.amount | currency(sym) }}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('transactions.edit_transaction', tx_id=tx.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Edit">
+                            <i class="fa-solid fa-pen"></i>
+                        </a>
+                        <form method="POST" action="{{ url_for('transactions.delete_transaction', tx_id=tx.id) }}" class="d-inline" onsubmit="return confirm('Delete this transaction?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="next" value="{{ request.path }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-folder-open fa-2x mb-2 opacity-50"></i>
+                        <p class="mb-2">No matching records found.</p>
+                        <a href="{{ url_for('transactions.add_transaction', type='income' if mode == 'income' else 'expense') }}" class="btn btn-sm btn-emerald">
+                            <i class="fa-solid fa-plus me-1"></i>Add Record
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" style="border-color: var(--border-color) !important;">
+        <small class="text-muted">Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} total)</small>
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for(request.endpoint, page=pagination.prev_num, **filters) }}">Previous</a>
+                </li>
+                {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p %}
+                    <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for(request.endpoint, page=p, **filters) }}">{{ p }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for(request.endpoint, page=pagination.next_num, **filters) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

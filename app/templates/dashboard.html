@@ -1,0 +1,449 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Smart Expense Tracker{% endblock %}
+{% block page_heading %}Financial Dashboard{% endblock %}
+{% block page_subheading %}Real-time overview of your income, expenses, budgets &amp; savings{% endblock %}
+
+{% block content %}
+{% set sym = current_user.currency_symbol %}
+
+<!-- Date Range Filter Toolbar -->
+<div class="finance-card p-3 mb-4">
+    <form method="GET" action="{{ url_for('dashboard.index') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Period</label>
+            <select name="preset" id="dashPresetSelect" class="form-select form-select-sm">
+                <option value="this_month" {% if active_preset == 'this_month' %}selected{% endif %}>This Month</option>
+                <option value="last_month" {% if active_preset == 'last_month' %}selected{% endif %}>Last Month</option>
+                <option value="last_30_days" {% if active_preset == 'last_30_days' %}selected{% endif %}>Last 30 Days</option>
+                <option value="this_week" {% if active_preset == 'this_week' %}selected{% endif %}>This Week</option>
+                <option value="this_year" {% if active_preset == 'this_year' %}selected{% endif %}>This Year</option>
+                <option value="all_time" {% if active_preset == 'all_time' %}selected{% endif %}>All Time</option>
+                <option value="custom" {% if active_preset == 'custom' %}selected{% endif %}>Custom Range</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Start Date</label>
+            <input type="date" name="start_date" id="dashStartDate" value="{{ start_date }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">End Date</label>
+            <input type="date" name="end_date" id="dashEndDate" value="{{ end_date }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-navy btn-sm flex-grow-1">
+                <i class="fa-solid fa-filter me-1"></i>Apply Range
+            </button>
+            <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </form>
+</div>
+
+<!-- Expense Alerts & Notifications -->
+{% if notifications %}
+<div class="row g-2 mb-4">
+    {% for note in notifications[:3] %}
+    <div class="col-12">
+        <div class="alert alert-{{ note.level }} border-0 shadow-sm rounded-3 py-2 px-3 mb-0 d-flex align-items-center justify-content-between">
+            <div>
+                <i class="fa-solid {% if note.level == 'danger' %}fa-circle-exclamation{% elif note.level == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %} me-2"></i>
+                <strong>{{ note.title }}:</strong> {{ note.message }}
+            </div>
+            <a href="{{ url_for('budgets.index') }}" class="btn btn-sm btn-outline-{{ note.level }} ms-2">Review</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Financial Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="finance-card finance-card-hover stat-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Total Income</div>
+                    <div class="stat-value tabular-nums text-success">{{ summary.total_income | currency(sym) }}</div>
+                    <small class="text-muted">Selected period inflows</small>
+                </div>
+                <div class="stat-icon income"><i class="fa-solid fa-arrow-trend-up"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="finance-card finance-card-hover stat-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Total Expenses</div>
+                    <div class="stat-value tabular-nums text-danger">{{ summary.total_expenses | currency(sym) }}</div>
+                    <small class="text-muted">{{ summary.transaction_count }} transaction(s)</small>
+                </div>
+                <div class="stat-icon expense"><i class="fa-solid fa-arrow-trend-down"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="finance-card finance-card-hover stat-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Available Balance</div>
+                    <div class="stat-value tabular-nums {% if summary.available_balance < 0 %}text-danger{% endif %}">
+                        {{ summary.available_balance | currency(sym) }}
+                    </div>
+                    <small class="text-muted">Savings rate: {{ "%.1f"|format(summary.savings_percentage) }}%</small>
+                </div>
+                <div class="stat-icon balance"><i class="fa-solid fa-wallet"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="finance-card finance-card-hover stat-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Monthly Savings</div>
+                    <div class="stat-value tabular-nums" style="color: var(--emerald-500);">
+                        {{ monthly_summary.available_balance | currency(sym) }}
+                    </div>
+                    <small class="text-muted">This month net ({{ "%.1f"|format(monthly_summary.savings_percentage) }}%)</small>
+                </div>
+                <div class="stat-icon savings"><i class="fa-solid fa-piggy-bank"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard Charts Row 1 -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-8">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">Income vs Expense</h5>
+                    <small class="text-muted">6-month cash flow comparison</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2">6 Months</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="incomeExpenseBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">Expense Categories</h5>
+                    <small class="text-muted">Breakdown for selected range</small>
+                </div>
+            </div>
+            {% if chart_data.expense_pie.labels %}
+            <div class="chart-container">
+                <canvas id="expenseCategoryPieChart"></canvas>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="fa-solid fa-chart-pie fa-2x mb-2 opacity-50"></i>
+                <p class="small mb-0">No expense records in this period.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard Charts Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <div class="mb-3">
+                <h5 class="fw-bold mb-0">Monthly Spending Trend</h5>
+                <small class="text-muted">6-month expense trajectory</small>
+            </div>
+            <div class="chart-container-sm">
+                <canvas id="monthlyTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <div class="mb-3">
+                <h5 class="fw-bold mb-0">Weekly Expense Analysis</h5>
+                <small class="text-muted">Daily spending over the last 7 days</small>
+            </div>
+            <div class="chart-container-sm">
+                <canvas id="weeklyAnalysisChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Transactions, Budgets, Savings & Tips -->
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <div class="finance-card h-100 overflow-hidden">
+            <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-color) !important;">
+                <div>
+                    <h5 class="fw-bold mb-0">Recent Transactions</h5>
+                    <small class="text-muted">Latest activity in selected range</small>
+                </div>
+                <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-finance align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in recent_transactions %}
+                        <tr>
+                            <td class="small text-muted text-nowrap">{{ tx.transaction_date.strftime('%b %d, %Y') }}</td>
+                            <td>
+                                <span class="category-badge">
+                                    <span class="cat-dot" style="background-color: {{ tx.category.color if tx.category else '#64748b' }};"></span>
+                                    {{ tx.category.name if tx.category else 'Other' }}
+                                </span>
+                            </td>
+                            <td class="small">{{ tx.description or tx.payment_method or '—' }}</td>
+                            <td class="text-end fw-bold tabular-nums {% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                                {% if tx.type == 'income' %}+{% else %}-{% endif %}{{ tx.amount | currency(sym) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">
+                                No transactions yet. <a href="{{ url_for('transactions.add_transaction') }}">Add your first transaction</a>.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5 d-flex flex-column gap-3">
+        <!-- Monthly Budget Progress -->
+        <div class="finance-card p-3 p-md-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Monthly Budget Progress</h5>
+                <a href="{{ url_for('budgets.index') }}" class="small text-decoration-none fw-semibold">Manage</a>
+            </div>
+            {% if budget_data.overall %}
+                {% set ob = budget_data.overall %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>{{ ob.label }}</span>
+                        <span class="tabular-nums">{{ ob.spent_amount | currency(sym) }} / {{ ob.budget_amount | currency(sym) }} ({{ "%.0f"|format(ob.percentage) }}%)</span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar bg-{{ ob.badge_class }}" style="width: {{ ob.bar_width }}%;"></div>
+                    </div>
+                </div>
+            {% endif %}
+            {% for b in budget_data.categories[:3] %}
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span>{{ b.label }}</span>
+                        <span class="tabular-nums text-muted">{{ b.spent_amount | currency(sym) }} / {{ b.budget_amount | currency(sym) }}</span>
+                    </div>
+                    <div class="progress" style="height: 7px;">
+                        <div class="progress-bar bg-{{ b.badge_class }}" style="width: {{ b.bar_width }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+            {% if not budget_data.overall and not budget_data.categories %}
+                <p class="small text-muted mb-0">No monthly budgets configured yet. <a href="{{ url_for('budgets.index') }}">Set a budget</a> to monitor limits.</p>
+            {% endif %}
+        </div>
+
+        <!-- Savings Goal Progress -->
+        <div class="finance-card p-3 p-md-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Savings Goals</h5>
+                <a href="{{ url_for('savings.index') }}" class="small text-decoration-none fw-semibold">All Goals</a>
+            </div>
+            {% for goal in savings_goals %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>{{ goal.title }}</span>
+                        <span class="tabular-nums text-success">{{ "%.0f"|format(goal.completion_percentage) }}%</span>
+                    </div>
+                    <div class="progress mb-1" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: {{ goal.completion_percentage }}%;"></div>
+                    </div>
+                    <small class="text-muted tabular-nums">{{ goal.saved_amount | currency(sym) }} of {{ goal.target_amount | currency(sym) }}</small>
+                </div>
+            {% else %}
+                <p class="small text-muted mb-0">No savings goals yet. <a href="{{ url_for('savings.index') }}">Create a goal</a>.</p>
+            {% endfor %}
+        </div>
+
+        <!-- Financial Insights -->
+        <div class="finance-card p-3 p-md-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-wand-magic-sparkles text-success me-2"></i>Smart Insights</h5>
+            <div class="d-flex flex-column gap-2">
+                {% for tip in tips %}
+                <div class="p-2 rounded-3 small" style="background: var(--bg-surface);">
+                    <i class="fa-solid {{ tip.icon }} text-{{ tip.tone }} me-2"></i>{{ tip.text }}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const chartData = {{ chart_data | tojson }};
+    const currencySymbol = {{ current_user.currency_symbol | tojson }};
+    const presetSelect = document.getElementById("dashPresetSelect");
+    const startInput = document.getElementById("dashStartDate");
+    const endInput = document.getElementById("dashEndDate");
+
+    if (presetSelect && startInput && endInput) {
+        [startInput, endInput].forEach(el => {
+            el.addEventListener("change", () => { presetSelect.value = "custom"; });
+        });
+    }
+
+    let charts = [];
+    function renderDashboardCharts() {
+        charts.forEach(c => c.destroy());
+        charts = [];
+        const colors = window.FinanceCharts.getColors();
+
+        const barCtx = document.getElementById("incomeExpenseBarChart");
+        if (barCtx) {
+            charts.push(new Chart(barCtx, {
+                type: "bar",
+                data: {
+                    labels: chartData.income_vs_expense.labels,
+                    datasets: [
+                        {
+                            label: "Income",
+                            data: chartData.income_vs_expense.income,
+                            backgroundColor: colors.emerald,
+                            borderRadius: 6
+                        },
+                        {
+                            label: "Expenses",
+                            data: chartData.income_vs_expense.expenses,
+                            backgroundColor: colors.navy,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: colors.text } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${currencySymbol}${ctx.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2})}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: colors.text }, grid: { display: false } },
+                        y: { ticks: { color: colors.text }, grid: { color: colors.grid }, beginAtZero: true }
+                    }
+                }
+            }));
+        }
+
+        const pieCtx = document.getElementById("expenseCategoryPieChart");
+        if (pieCtx && chartData.expense_pie.labels.length > 0) {
+            charts.push(new Chart(pieCtx, {
+                type: "doughnut",
+                data: {
+                    labels: chartData.expense_pie.labels,
+                    datasets: [{
+                        data: chartData.expense_pie.values,
+                        backgroundColor: chartData.expense_pie.colors,
+                        borderWidth: 2,
+                        borderColor: "transparent"
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: "62%",
+                    plugins: {
+                        legend: { position: "bottom", labels: { color: colors.text, boxWidth: 12 } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.label}: ${currencySymbol}${ctx.parsed.toLocaleString(undefined, {minimumFractionDigits: 2})}`
+                            }
+                        }
+                    }
+                }
+            }));
+        }
+
+        const trendCtx = document.getElementById("monthlyTrendChart");
+        if (trendCtx) {
+            charts.push(new Chart(trendCtx, {
+                type: "line",
+                data: {
+                    labels: chartData.monthly_trend.labels,
+                    datasets: [{
+                        label: "Monthly Expenses",
+                        data: chartData.monthly_trend.expenses,
+                        borderColor: colors.blue,
+                        backgroundColor: "rgba(59, 130, 246, 0.14)",
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: colors.text } } },
+                    scales: {
+                        x: { ticks: { color: colors.text }, grid: { display: false } },
+                        y: { ticks: { color: colors.text }, grid: { color: colors.grid }, beginAtZero: true }
+                    }
+                }
+            }));
+        }
+
+        const weekCtx = document.getElementById("weeklyAnalysisChart");
+        if (weekCtx) {
+            charts.push(new Chart(weekCtx, {
+                type: "bar",
+                data: {
+                    labels: chartData.weekly_analysis.labels,
+                    datasets: [{
+                        label: "Daily Spend",
+                        data: chartData.weekly_analysis.values,
+                        backgroundColor: "rgba(16, 185, 129, 0.78)",
+                        borderColor: colors.emerald,
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: colors.text } } },
+                    scales: {
+                        x: { ticks: { color: colors.text }, grid: { display: false } },
+                        y: { ticks: { color: colors.text }, grid: { color: colors.grid }, beginAtZero: true }
+                    }
+                }
+            }));
+        }
+    }
+
+    renderDashboardCharts();
+    window.addEventListener("themeChanged", renderDashboardCharts);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Transaction | Smart Expense Tracker{% endblock %}
+{% block page_heading %}{{ 'Edit Transaction' if is_edit else 'Add Transaction' }}{% endblock %}
+{% block page_subheading %}Record an income or expense entry with category &amp; receipt details{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8 col-xl-7">
+        <div class="finance-card p-4">
+            <form method="POST" enctype="multipart/form-data" novalidate>
+                {{ form.hidden_tag() }}
+
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        {{ form.type.label(class="form-label fw-semibold small") }}
+                        {{ form.type(class="form-select", id="txTypeSelect") }}
+                        {% for err in form.type.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        {{ form.category_id.label(class="form-label fw-semibold small") }}
+                        {{ form.category_id(class="form-select", id="txCategorySelect") }}
+                        {% for err in form.category_id.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        {{ form.amount.label(class="form-label fw-semibold small") }}
+                        <div class="input-group">
+                            <span class="input-group-text">{{ current_user.currency_symbol }}</span>
+                            {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), step="0.01", min="0.01", placeholder="0.00") }}
+                        </div>
+                        {% for err in form.amount.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        {{ form.transaction_date.label(class="form-label fw-semibold small") }}
+                        {{ form.transaction_date(class="form-control" + (" is-invalid" if form.transaction_date.errors else "")) }}
+                        {% for err in form.transaction_date.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        {{ form.payment_method.label(class="form-label fw-semibold small") }}
+                        {{ form.payment_method(class="form-select") }}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        {{ form.receipt.label(class="form-label fw-semibold small") }}
+                        {{ form.receipt(class="form-control", accept="image/*") }}
+                        {% if is_edit and transaction and transaction.receipt_filename %}
+                        <small class="text-muted d-block mt-1">
+                            Current receipt:
+                            <a href="{{ url_for('transactions.view_receipt', tx_id=transaction.id) }}" target="_blank">View Image</a>
+                        </small>
+                        {% endif %}
+                        {% for err in form.receipt.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="col-12">
+                        {{ form.description.label(class="form-label fw-semibold small") }}
+                        {{ form.description(class="form-control", rows="3", placeholder="Optional notes about this transaction...") }}
+                        {% for err in form.description.errors %}
+                            <div class="text-danger small mt-1">{{ err }}</div>
+                        {% endfor %}
+                    </div>
+
+                    {% if not is_edit %}
+                    <div class="col-12">
+                        <div class="p-3 rounded-3 border" style="background: var(--bg-surface); border-color: var(--border-color) !important;">
+                            <div class="form-check form-switch mb-2">
+                                {{ form.make_recurring(class="form-check-input", id="makeRecurringSwitch") }}
+                                {{ form.make_recurring.label(class="form-check-label fw-semibold small") }}
+                            </div>
+                            <div id="recurringFreqWrapper" class="{% if not form.make_recurring.data %}d-none{% endif %}">
+                                {{ form.frequency.label(class="form-label small text-muted mb-1") }}
+                                {{ form.frequency(class="form-select form-select-sm") }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-outline-secondary">Cancel</a>
+                    {{ form.submit(class="btn btn-emerald px-4") }}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const allCats = [
+        {% for c in all_categories %}
+        { id: {{ c.id }}, name: {{ c.name | tojson }}, type: {{ c.type | tojson }} },
+        {% endfor %}
+    ];
+    const typeSelect = document.getElementById("txTypeSelect");
+    const catSelect = document.getElementById("txCategorySelect");
+    const initialCatId = "{{ form.category_id.data or '' }}";
+
+    function syncCategories() {
+        const chosenType = typeSelect.value;
+        const currentVal = catSelect.value || initialCatId;
+        const matching = allCats.filter(c => c.type === chosenType);
+        catSelect.innerHTML = "";
+        matching.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.id;
+            opt.textContent = c.name;
+            if (String(c.id) === String(currentVal)) {
+                opt.selected = true;
+            }
+            catSelect.appendChild(opt);
+        });
+    }
+
+    if (typeSelect && catSelect) {
+        syncCategories();
+        typeSelect.addEventListener("change", syncCategories);
+    }
+
+    const recSwitch = document.getElementById("makeRecurringSwitch");
+    const recWrap = document.getElementById("recurringFreqWrapper");
+    if (recSwitch && recWrap) {
+        recSwitch.addEventListener("change", () => {
+            recWrap.classList.toggle("d-none", !recSwitch.checked);
+        });
+    }
+})();
+</script>
+{% endblock %}

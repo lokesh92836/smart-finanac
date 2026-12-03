@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Create Account | Smart Expense Tracker{% endblock %}
+
+{% block auth_content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="54" height="54" class="mb-3 rounded-4 shadow-sm">
+            <h2 class="fw-bold h4 mb-1">Create Your Account</h2>
+            <p class="text-muted small mb-0">Start managing your finances with precision</p>
+        </div>
+
+        <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+
+            <div class="mb-3">
+                {{ form.name.label(class="form-label fw-semibold small") }}
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fa-solid fa-user text-muted"></i></span>
+                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="Jane Doe") }}
+                </div>
+                {% for err in form.name.errors %}
+                    <div class="text-danger small mt-1">{{ err }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.email.label(class="form-label fw-semibold small") }}
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fa-solid fa-envelope text-muted"></i></span>
+                    {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="jane@example.com") }}
+                </div>
+                {% for err in form.email.errors %}
+                    <div class="text-danger small mt-1">{{ err }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="mb-3">
+                {{ form.password.label(class="form-label fw-semibold small") }}
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fa-solid fa-lock text-muted"></i></span>
+                    {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="At least 8 characters") }}
+                </div>
+                {% for err in form.password.errors %}
+                    <div class="text-danger small mt-1">{{ err }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="mb-4">
+                {{ form.confirm_password.label(class="form-label fw-semibold small") }}
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fa-solid fa-shield-halved text-muted"></i></span>
+                    {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), placeholder="Repeat your password") }}
+                </div>
+                {% for err in form.confirm_password.errors %}
+                    <div class="text-danger small mt-1">{{ err }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="d-grid">
+                {{ form.submit(class="btn btn-emerald py-2.5") }}
+            </div>
+        </form>
+
+        <hr class="my-4">
+        <p class="text-center small text-muted mb-0">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none" style="color: var(--navy-600);">Sign in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

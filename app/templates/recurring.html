@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Recurring Transactions | Smart Expense Tracker{% endblock %}
+{% block page_heading %}Recurring Income &amp; Expenses{% endblock %}
+{% block page_subheading %}Automate regular salary deposits, rent, subscriptions, and bills{% endblock %}
+
+{% block content %}
+{% set sym = current_user.currency_symbol %}
+<div class="row g-4">
+    <div class="col-12 col-lg-4">
+        <div class="finance-card p-4">
+            <h5 class="fw-bold mb-3">Create Recurring Rule</h5>
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.type.label(class="form-label small fw-semibold") }}
+                    {{ form.type(class="form-select", id="recTypeSelect") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.category_id.label(class="form-label small fw-semibold") }}
+                    {{ form.category_id(class="form-select", id="recCategorySelect") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.amount.label(class="form-label small fw-semibold") }}
+                    <div class="input-group">
+                        <span class="input-group-text">{{ sym }}</span>
+                        {{ form.amount(class="form-control", step="0.01", min="0.01", placeholder="0.00") }}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    {{ form.frequency.label(class="form-label small fw-semibold") }}
+                    {{ form.frequency(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.start_date.label(class="form-label small fw-semibold") }}
+                    {{ form.start_date(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.payment_method.label(class="form-label small fw-semibold") }}
+                    {{ form.payment_method(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.description.label(class="form-label small fw-semibold") }}
+                    {{ form.description(class="form-control", placeholder="e.g., Monthly Apartment Rent") }}
+                </div>
+                <div class="d-grid">
+                    {{ form.submit(class="btn btn-navy") }}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="finance-card overflow-hidden">
+            <div class="p-3 p-md-4 border-bottom" style="border-color: var(--border-color) !important;">
+                <h5 class="fw-bold mb-0">Scheduled Rules</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-finance align-middle">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Frequency</th>
+                            <th>Next Due</th>
+                            <th>Status</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rules %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ r.category.name if r.category else 'Other' }}</div>
+                                <small class="text-muted">{{ r.description or r.payment_method }}</small>
+                            </td>
+                            <td><span class="badge bg-secondary-subtle text-secondary text-capitalize">{{ r.frequency }}</span></td>
+                            <td class="small">{{ r.next_due_date.strftime('%b %d, %Y') }}</td>
+                            <td>
+                                {% if r.is_active %}
+                                <span class="badge bg-success-subtle text-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-warning">Paused</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end fw-bold tabular-nums {% if r.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                                {% if r.type == 'income' %}+{% else %}-{% endif %}{{ r.amount | currency(sym) }}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <form method="POST" action="{{ url_for('transactions.toggle_recurring', rule_id=r.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary me-1" title="Pause / Resume">
+                                        <i class="fa-solid {% if r.is_active %}fa-pause{% else %}fa-play{% endif %}"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('transactions.delete_recurring', rule_id=r.id) }}" class="d-inline" onsubmit="return confirm('Delete this recurring rule?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">No recurring schedules created yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const allCats = [
+        {% for c in all_categories %}
+        { id: {{ c.id }}, name: {{ c.name | tojson }}, type: {{ c.type | tojson }} },
+        {% endfor %}
+    ];
+    const typeSelect = document.getElementById("recTypeSelect");
+    const catSelect = document.getElementById("recCategorySelect");
+
+    function sync() {
+        const t = typeSelect.value;
+        catSelect.innerHTML = "";
+        allCats.filter(c => c.type === t).forEach(c => {
+            const o = document.createElement("option");
+            o.value = c.id;
+            o.textContent = c.name;
+            catSelect.appendChild(o);
+        });
+    }
+    if (typeSelect && catSelect) {
+        sync();
+        typeSelect.addEventListener("change", sync);
+    }
+})();
+</script>
+{% endblock %}

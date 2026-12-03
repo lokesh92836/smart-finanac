@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Profile &amp; Categories | Smart Expense Tracker{% endblock %}
+{% block page_heading %}Account Profile &amp; Custom Categories{% endblock %}
+{% block page_subheading %}Manage your preferences, password security, and personalized categories{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Profile Settings -->
+    <div class="col-12 col-lg-6">
+        <div class="finance-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Profile Settings</h5>
+            <form method="POST" action="{{ url_for('auth.profile') }}" novalidate>
+                {{ profile_form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ profile_form.name.label(class="form-label small fw-semibold") }}
+                    {{ profile_form.name(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ profile_form.email.label(class="form-label small fw-semibold") }}
+                    {{ profile_form.email(class="form-control") }}
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-6">
+                        {{ profile_form.currency.label(class="form-label small fw-semibold") }}
+                        {{ profile_form.currency(class="form-select") }}
+                    </div>
+                    <div class="col-6">
+                        {{ profile_form.theme_preference.label(class="form-label small fw-semibold") }}
+                        {{ profile_form.theme_preference(class="form-select") }}
+                    </div>
+                </div>
+                {{ profile_form.submit(class="btn btn-navy") }}
+            </form>
+        </div>
+
+        <!-- Change Password -->
+        <div class="finance-card p-4">
+            <h5 class="fw-bold mb-3">Change Password</h5>
+            <form method="POST" action="{{ url_for('auth.change_password') }}" novalidate>
+                {{ password_form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ password_form.current_password.label(class="form-label small fw-semibold") }}
+                    {{ password_form.current_password(class="form-control") }}
+                </div>
+                <div class="mb-3">
+                    {{ password_form.new_password.label(class="form-label small fw-semibold") }}
+                    {{ password_form.new_password(class="form-control") }}
+                </div>
+                <div class="mb-4">
+                    {{ password_form.confirm_new_password.label(class="form-label small fw-semibold") }}
+                    {{ password_form.confirm_new_password(class="form-control") }}
+                </div>
+                {{ password_form.submit(class="btn btn-outline-primary") }}
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Category Management -->
+    <div class="col-12 col-lg-6">
+        <div class="finance-card p-4 mb-4">
+            <h5 class="fw-bold mb-3">Add Custom Category</h5>
+            <form method="POST" action="{{ url_for('auth.add_category') }}" class="row g-2 align-items-end">
+                {{ category_form.hidden_tag() }}
+                <div class="col-12 col-sm-5">
+                    {{ category_form.name.label(class="form-label small fw-semibold") }}
+                    {{ category_form.name(class="form-control", placeholder="e.g., Subscriptions") }}
+                </div>
+                <div class="col-6 col-sm-3">
+                    {{ category_form.type.label(class="form-label small fw-semibold") }}
+                    {{ category_form.type(class="form-select") }}
+                </div>
+                <div class="col-6 col-sm-2">
+                    {{ category_form.color.label(class="form-label small fw-semibold") }}
+                    <input type="color" name="color" value="#1e3a8a" class="form-control form-control-color w-100">
+                </div>
+                <div class="col-12 col-sm-2 d-grid">
+                    {{ category_form.submit(class="btn btn-emerald", value="Add") }}
+                </div>
+            </form>
+        </div>
+
+        <div class="finance-card overflow-hidden">
+            <div class="p-3 border-bottom" style="border-color: var(--border-color) !important;">
+                <h5 class="fw-bold mb-0">Your Categories</h5>
+            </div>
+            <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+                <table class="table table-finance align-middle">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Type</th>
+                            <th>Origin</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat in categories %}
+                        <tr>
+                            <td>
+                                <span class="cat-dot me-2" style="background-color: {{ cat.color }};"></span>
+                                <span class="fw-semibold">{{ cat.name }}</span>
+                            </td>
+                            <td>
+                                <span class="badge {% if cat.type == 'income' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %} text-capitalize">
+                                    {{ cat.type }}
+                                </span>
+                            </td>
+                            <td class="small text-muted">{{ 'Default' if cat.is_default else 'Custom' }}</td>
+                            <td class="text-end">
+                                {% if not cat.is_default %}
+                                <form method="POST" action="{{ url_for('auth.delete_category', category_id=cat.id) }}" class="d-inline" onsubmit="return confirm('Delete custom category?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted small">Built-in</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

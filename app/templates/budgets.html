@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Budgets | Smart Expense Tracker{% endblock %}
+{% block page_heading %}Monthly Budgets{% endblock %}
+{% block page_subheading %}Set overall &amp; category spending limits with automated 80% warnings{% endblock %}
+
+{% block content %}
+{% set sym = current_user.currency_symbol %}
+
+<!-- Period Selector -->
+<div class="finance-card p-3 mb-4">
+    <form method="GET" action="{{ url_for('budgets.index') }}" class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Month</label>
+            <select name="month" class="form-select form-select-sm">
+                {% for m_num, m_name in month_names %}
+                <option value="{{ m_num }}" {% if m_num == selected_month %}selected{% endif %}>{{ m_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Year</label>
+            <select name="year" class="form-select form-select-sm">
+                {% for y in years %}
+                <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <button type="submit" class="btn btn-navy btn-sm">View Month</button>
+        </div>
+        <div class="col-12 col-md-4 text-md-end">
+            <span class="small text-muted">Total {{ selected_month_name }} Spending:</span>
+            <strong class="ms-1 tabular-nums text-danger">{{ budget_data.total_month_spent | currency(sym) }}</strong>
+        </div>
+    </form>
+</div>
+
+<!-- Budget Alerts -->
+{% if budget_data.alerts %}
+<div class="mb-4 d-flex flex-column gap-2">
+    {% for alert in budget_data.alerts %}
+    <div class="alert alert-{{ alert.level }} border-0 shadow-sm rounded-3 mb-0">
+        <i class="fa-solid {% if alert.level == 'danger' %}fa-circle-exclamation{% else %}fa-triangle-exclamation{% endif %} me-2"></i>
+        <strong>{{ alert.title }}:</strong> {{ alert.message }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Set / Update Budget Form -->
+    <div class="col-12 col-lg-4">
+        <div class="finance-card p-4">
+            <h5 class="fw-bold mb-3">Set Monthly Budget</h5>
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    {{ form.category_id.label(class="form-label small fw-semibold") }}
+                    {{ form.category_id(class="form-select") }}
+                </div>
+                <div class="mb-3">
+                    {{ form.amount.label(class="form-label small fw-semibold") }}
+                    <div class="input-group">
+                        <span class="input-group-text">{{ sym }}</span>
+                        {{ form.amount(class="form-control" + (" is-invalid" if form.amount.errors else ""), step="0.01", min="0.01", placeholder="1000.00") }}
+                    </div>
+                    {% for err in form.amount.errors %}
+                        <div class="text-danger small mt-1">{{ err }}</div>
+                    {% endfor %}
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        {{ form.month.label(class="form-label small fw-semibold") }}
+                        {{ form.month(class="form-control", min="1", max="12") }}
+                    </div>
+                    <div class="col-6">
+                        {{ form.year.label(class="form-label small fw-semibold") }}
+                        {{ form.year(class="form-control", min="2000", max="2100") }}
+                    </div>
+                </div>
+                <div class="d-grid">
+                    {{ form.submit(class="btn btn-emerald") }}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Budget Progress Cards -->
+    <div class="col-12 col-lg-8">
+        {% if budget_data.overall %}
+        {% set ob = budget_data.overall %}
+        <div class="finance-card p-4 mb-3 border-start border-4 border-{{ ob.badge_class }}">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                    <span class="badge bg-{{ ob.badge_class }}-subtle text-{{ ob.badge_class }} mb-1">
+                        {% if ob.status == 'exceeded' %}Budget Exceeded{% elif ob.status == 'warning' %}80%+ Warning{% else %}On Track{% endif %}
+                    </span>
+                    <h5 class="fw-bold mb-0">{{ ob.label }} ({{ selected_month_name }} {{ selected_year }})</h5>
+                </div>
+                <form method="POST" action="{{ url_for('budgets.delete_budget', budget_id=ob.id) }}" onsubmit="return confirm('Remove overall monthly budget?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                </form>
+            </div>
+            <div class="progress my-3" style="height: 12px;">
+                <div class="progress-bar bg-{{ ob.badge_class }}" style="width: {{ ob.bar_width }}%;"></div>
+            </div>
+            <div class="row text-center g-2 small">
+                <div class="col-4">
+                    <div class="text-muted">Budgeted</div>
+                    <div class="fw-bold tabular-nums">{{ ob.budget_amount | currency(sym) }}</div>
+                </div>
+                <div class="col-4">
+                    <div class="text-muted">Spent</div>
+                    <div class="fw-bold tabular-nums text-danger">{{ ob.spent_amount | currency(sym) }} ({{ "%.1f"|format(ob.percentage) }}%)</div>
+                </div>
+                <div class="col-4">
+                    <div class="text-muted">Remaining</div>
+                    <div class="fw-bold tabular-nums {% if ob.remaining_amount < 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ ob.remaining_amount | currency(sym) }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for b in budget_data.categories %}
+            <div class="col-12 col-md-6">
+                <div class="finance-card p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="cat-dot" style="background-color: {{ b.color }};"></span>
+                            <span class="fw-bold">{{ b.label }}</span>
+                        </div>
+                        <form method="POST" action="{{ url_for('budgets.delete_budget', budget_id=b.id) }}" onsubmit="return confirm('Remove this category budget?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-link text-danger p-0"><i class="fa-solid fa-xmark"></i></button>
+                        </form>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted tabular-nums">{{ b.spent_amount | currency(sym) }} / {{ b.budget_amount | currency(sym) }}</span>
+                        <span class="fw-semibold text-{{ b.badge_class }}">{{ "%.1f"|format(b.percentage) }}%</span>
+                    </div>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar bg-{{ b.badge_class }}" style="width: {{ b.bar_width }}%;"></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-muted">Remaining:</span>
+                        <strong class="tabular-nums {% if b.remaining_amount < 0 %}text-danger{% else %}text-success{% endif %}">
+                            {{ b.remaining_amount | currency(sym) }}
+                        </strong>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        {% if not budget_data.overall and not budget_data.categories %}
+        <div class="finance-card p-5 text-center text-muted">
+            <i class="fa-solid fa-sliders fa-2x mb-2 opacity-50"></i>
+            <p class="mb-0">No budgets set for {{ selected_month_name }} {{ selected_year }}. Use the form to set an overall or category limit.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

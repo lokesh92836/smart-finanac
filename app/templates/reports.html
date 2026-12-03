@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Analytics | Smart Expense Tracker{% endblock %}
+{% block page_heading %}Financial Reports &amp; Analytics{% endblock %}
+{% block page_subheading %}Detailed cash-flow breakdowns, CSV exports, and printable statements{% endblock %}
+
+{% block content %}
+{% set sym = current_user.currency_symbol %}
+{% set summary = analytics.summary %}
+
+<!-- Report Filter & Actions -->
+<div class="finance-card p-3 mb-4 no-print">
+    <form method="GET" action="{{ url_for('reports.index') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+            <label class="form-label small fw-semibold text-muted mb-1">Report Granularity</label>
+            <select name="period" id="reportPeriodSelect" class="form-select form-select-sm">
+                <option value="daily" {% if period == 'daily' %}selected{% endif %}>Daily (Last 14 Days)</option>
+                <option value="weekly" {% if period == 'weekly' %}selected{% endif %}>Weekly (Last 8 Weeks)</option>
+                <option value="monthly" {% if period == 'monthly' %}selected{% endif %}>Monthly (Last 12 Months)</option>
+                <option value="yearly" {% if period == 'yearly' %}selected{% endif %}>Yearly (3-Year View)</option>
+                <option value="custom" {% if period == 'custom' %}selected{% endif %}>Custom Date Range</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">Start Date</label>
+            <input type="date" name="start_date" id="repStartDate" value="{{ start_date }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small fw-semibold text-muted mb-1">End Date</label>
+            <input type="date" name="end_date" id="repEndDate" value="{{ end_date }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-12 col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
+            <button type="submit" class="btn btn-navy btn-sm"><i class="fa-solid fa-chart-line me-1"></i>Generate</button>
+            <a href="{{ url_for('reports.export_csv', period=period, start_date=start_date, end_date=end_date) }}" class="btn btn-emerald btn-sm">
+                <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+            </a>
+            <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-print me-1"></i>Print Report
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Printable Report Header -->
+<div class="mb-3 d-flex justify-content-between align-items-center">
+    <div>
+        <h5 class="fw-bold mb-0 text-capitalize">{{ period }} Financial Statement</h5>
+        <small class="text-muted">Period: {{ analytics.start_date.strftime('%b %d, %Y') }} — {{ analytics.end_date.strftime('%b %d, %Y') }} &bull; Account: {{ current_user.name }}</small>
+    </div>
+</div>
+
+<!-- Summary Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="finance-card p-3">
+            <div class="stat-label">Period Income</div>
+            <div class="h4 fw-bold text-success tabular-nums mb-0">{{ summary.total_income | currency(sym) }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="finance-card p-3">
+            <div class="stat-label">Period Expenses</div>
+            <div class="h4 fw-bold text-danger tabular-nums mb-0">{{ summary.total_expenses | currency(sym) }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="finance-card p-3">
+            <div class="stat-label">Net Balance</div>
+            <div class="h4 fw-bold tabular-nums mb-0">{{ summary.available_balance | currency(sym) }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="finance-card p-3">
+            <div class="stat-label">Savings Rate</div>
+            <div class="h4 fw-bold tabular-nums text-success mb-0">{{ "%.1f"|format(summary.savings_percentage) }}%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Report Charts -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-7">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <h5 class="fw-bold mb-3">Income vs Expense Comparison</h5>
+            <div class="chart-container">
+                <canvas id="reportComparisonChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-5">
+        <div class="finance-card p-3 p-md-4 h-100">
+            <h5 class="fw-bold mb-3">Net Savings Comparison</h5>
+            <div class="chart-container">
+                <canvas id="reportSavingsChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Category Breakdown & Detailed Ledger -->
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="finance-card overflow-hidden h-100">
+            <div class="p-3 border-bottom" style="border-color: var(--border-color) !important;">
+                <h5 class="fw-bold mb-0">Category-wise Spending Analysis</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-finance align-middle">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th class="text-center">Txns</th>
+                            <th class="text-end">Share</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat in analytics.category_breakdown %}
+                        <tr>
+                            <td>
+                                <span class="cat-dot me-1" style="background-color: {{ cat.color }};"></span>
+                                <span class="fw-semibold small">{{ cat.name }}</span>
+                            </td>
+                            <td class="text-center small text-muted">{{ cat.count }}</td>
+                            <td class="text-end small">{{ "%.1f"|format(cat.percentage) }}%</td>
+                            <td class="text-end fw-bold tabular-nums">{{ cat.amount | currency(sym) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted">No expense data in this range.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="finance-card overflow-hidden h-100">
+            <div class="p-3 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-color) !important;">
+                <h5 class="fw-bold mb-0">Transactions in Report</h5>
+                <span class="badge bg-secondary-subtle text-secondary">{{ analytics.transactions | length }} items</span>
+            </div>
+            <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+                <table class="table table-finance align-middle">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in analytics.transactions %}
+                        <tr>
+                            <td class="small text-muted text-nowrap">{{ tx.transaction_date.strftime('%Y-%m-%d') }}</td>
+                            <td class="small fw-semibold">{{ tx.category.name if tx.category else 'Other' }}</td>
+                            <td class="small">{{ tx.description or tx.payment_method or '—' }}</td>
+                            <td class="text-end fw-bold tabular-nums {% if tx.type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                                {% if tx.type == 'income' %}+{% else %}-{% endif %}{{ tx.amount | currency(sym) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted">No transactions found in this period.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const chartsData = {{ analytics.charts | tojson }};
+    const currencySymbol = {{ current_user.currency_symbol | tojson }};
+    const periodSel = document.getElementById("reportPeriodSelect");
+    const sDate = document.getElementById("repStartDate");
+    const eDate = document.getElementById("repEndDate");
+    if (periodSel && sDate && eDate) {
+        [sDate, eDate].forEach(el => {
+            el.addEventListener("change", () => { periodSel.value = "custom"; });
+        });
+    }
+
+    let instances = [];
+    function renderReportCharts() {
+        instances.forEach(c => c.destroy());
+        instances = [];
+        const colors = window.FinanceCharts.getColors();
+
+        const compCtx = document.getElementById("reportComparisonChart");
+        if (compCtx) {
+            instances.push(new Chart(compCtx, {
+                type: "bar",
+                data: {
+                    labels: chartsData.labels,
+                    datasets: [
+                        { label: "Income", data: chartsData.income, backgroundColor: colors.emerald, borderRadius: 5 },
+                        { label: "Expenses", data: chartsData.expenses, backgroundColor: colors.navy, borderRadius: 5 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: colors.text } },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => `${ctx.dataset.label}: ${currencySymbol}${ctx.parsed.y.toLocaleString(undefined, {minimumFractionDigits: 2})}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: colors.text }, grid: { display: false } },
+                        y: { ticks: { color: colors.text }, grid: { color: colors.grid }, beginAtZero: true }
+                    }
+                }
+            }));
+        }
+
+        const savCtx = document.getElementById("reportSavingsChart");
+        if (savCtx) {
+            instances.push(new Chart(savCtx, {
+                type: "line",
+                data: {
+                    labels: chartsData.labels,
+                    datasets: [{
+                        label: "Net Savings",
+                        data: chartsData.savings,
+                        borderColor: colors.emerald,
+                        backgroundColor: "rgba(16, 185, 129, 0.16)",
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: colors.text } } },
+                    scales: {
+                        x: { ticks: { color: colors.text }, grid: { display: false } },
+                        y: { ticks: { color: colors.text }, grid: { color: colors.grid } }
+                    }
+                }
+            }));
+        }
+    }
+
+    renderReportCharts();
+    window.addEventListener("themeChanged", renderReportCharts);
+})();
+</script>
+{% endblock %}
